@@ -16,9 +16,9 @@ jobs:
       - name: compile our payload
         shell: pwsh
         run: |
-          cd upstream
-          New-Item -ItemType Directory -Force badjar | Out-Null
-          javac --release 8 -d badjar ../badinject/java/myau/inject/*.java
+          New-Item -ItemType Directory -Force upstream/badjar | Out-Null
+          $sources = Get-ChildItem badinject/java/myau/inject/*.java | ForEach-Object { $_.FullName }
+          javac --release 8 -d upstream/badjar @sources
 
       - name: build myau client
         shell: pwsh
@@ -33,7 +33,10 @@ jobs:
                  Where-Object { $_.Name -notmatch 'sources|javadoc' } |
                  Sort-Object Length -Descending | Select-Object -First 1
           "JAR=$($jar.FullName)" | Out-File -Append $env:GITHUB_ENV
-          jar uf $jar.FullName -C upstream/badjar .
+          $classes = Get-ChildItem upstream\badjar -Recurse | ForEach-Object { $_.FullName }
+          Push-Location upstream\badjar
+          jar uf $jar.FullName myau
+          Pop-Location
 
       - name: build loader
         shell: pwsh
@@ -47,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force gui-out | Out-Null
-          javac --release 8 -d gui-out badinject/gui/injector/Main.java
+          javac --release 8 -encoding UTF-8 -d gui-out badinject/gui/injector/Main.java
           jar cfe badinject-injector.jar injector.Main -C gui-out .
 
       - uses: actions/upload-artifact@v4
